@@ -1465,12 +1465,51 @@ body { font-size: calc(16px * var(--fs)); }
 .recite-line { font-size: calc(19px * var(--fs)); line-height: 1.85; }
 .copy-slot .slot-word { font-size: calc(22px * var(--fs)); }
 .copy-slot .slot-idx { font-size: calc(12px * var(--fs)); }
+.nav-item .nav-label-short {
+  display: none;
+}
+
 .nav-item { font-size: calc(14.5px * min(var(--fs), 1.32)); }
 @media (max-width: 960px) {
+  .sidebar {
+    padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+  }
   .nav-item { font-size: calc(11.5px * min(var(--fs), 1.15)); }
 }
 @media (max-width: 640px) {
-  .nav-item { font-size: 11px; padding: 6px 2px; }
+  .app-shell {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  }
+  .sidebar {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 2px;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+  }
+  .nav-item {
+    width: 100%;
+    min-width: 0;
+    padding: 5px 1px;
+    gap: 2px;
+    font-size: 12px;
+    line-height: 1.2;
+  }
+  .nav-item .nav-ico {
+    font-size: 18px;
+    line-height: 1.1;
+  }
+  .nav-item .nav-label-full {
+    display: none;
+  }
+  .nav-item .nav-label-short {
+    display: inline;
+  }
+  .nav-item .nav-badge {
+    top: 1px;
+    right: 3px;
+    padding: 0 4px;
+    font-size: 10px;
+  }
 }
 
 /* ---------- 打印听写单/积累本样式 ---------- */

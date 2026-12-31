@@ -8,7 +8,7 @@
   <title>小书童语文工作台 · 预习与复习双模系统（四年级上册）</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="css/styles.css?v=3.0.0" />
+  <link rel="stylesheet" href="css/styles.css?v=3.0.1" />
 </head>
 <body>
   <header class="topbar">
@@ -42,27 +42,27 @@
   <div class="app-shell">
     <aside class="sidebar" aria-label="主导航">
       <button class="nav-item active" data-tab="desk">
-        <span>📅</span><span>今日书桌</span>
+        <span class="nav-ico">📅</span><span class="nav-label-full">今日书桌</span><span class="nav-label-short">书桌</span>
       </button>
       <button class="nav-item" data-tab="words">
-        <span>✍️</span><span>字词四步法</span>
+        <span class="nav-ico">✍️</span><span class="nav-label-full">字词四步法</span><span class="nav-label-short">字词</span>
       </button>
       <button class="nav-item" data-tab="dictation">
-        <span>🎧</span><span>语音听写台</span>
+        <span class="nav-ico">🎧</span><span class="nav-label-full">语音听写台</span><span class="nav-label-short">听写</span>
       </button>
       <button class="nav-item" data-tab="quanjie">
-        <span>📘</span><span>教材全解</span>
+        <span class="nav-ico">📘</span><span class="nav-label-full">教材全解</span><span class="nav-label-short">全解</span>
       </button>
       <button class="nav-item" data-tab="notebook">
-        <span>🗂️</span><span>语文积累本</span>
+        <span class="nav-ico">🗂️</span><span class="nav-label-full">语文积累本</span><span class="nav-label-short">积累</span>
         <span class="nav-badge" id="navNotebookBadge">0</span>
       </button>
       <button class="nav-item" data-tab="final">
-        <span>🎯</span><span>期末冲刺图</span>
+        <span class="nav-ico">🎯</span><span class="nav-label-full">期末冲刺图</span><span class="nav-label-short">冲刺</span>
       </button>
       <div class="nav-divider"></div>
       <button class="nav-item" data-tab="sync">
-        <span>☁️</span><span>离线与云同步</span>
+        <span class="nav-ico">☁️</span><span class="nav-label-full">离线与云同步</span><span class="nav-label-short">同步</span>
       </button>
 
       <div class="sidebar-quote">
@@ -82,17 +82,17 @@
   <div class="toast-container" id="toastRoot"></div>
 
   <!-- 经典脚本按序加载：兼容直接双击 file:// 离线打开 与 HTTP/HTTPS 云端部署 -->
-  <script src="data/curriculum.js?v=3.0.0"></script>
-  <script src="data/hanzi_strokes.js?v=3.0.0"></script>
-  <script src="data/char_dict.js?v=3.0.0"></script>
-  <script src="js/opqueue.js?v=3.0.0"></script>
-  <script src="js/storage.js?v=3.0.0"></script>
-  <script src="js/sync.js?v=3.0.0"></script>
-  <script src="js/pronunciation-dict.js?v=3.0.0"></script>
-  <script src="js/audio-cache.js?v=3.0.0"></script>
-  <script src="js/audio-player.js?v=3.0.0"></script>
-  <script src="js/speech.js?v=3.0.0"></script>
-  <script src="js/tianzi.js?v=3.0.0"></script>
-  <script src="js/app.js?v=3.0.0"></script>
+  <script src="data/curriculum.js?v=3.0.1"></script>
+  <script src="data/hanzi_strokes.js?v=3.0.1"></script>
+  <script src="data/char_dict.js?v=3.0.1"></script>
+  <script src="js/opqueue.js?v=3.0.1"></script>
+  <script src="js/storage.js?v=3.0.1"></script>
+  <script src="js/sync.js?v=3.0.1"></script>
+  <script src="js/pronunciation-dict.js?v=3.0.1"></script>
+  <script src="js/audio-cache.js?v=3.0.1"></script>
+  <script src="js/audio-player.js?v=3.0.1"></script>
+  <script src="js/speech.js?v=3.0.1"></script>
+  <script src="js/tianzi.js?v=3.0.1"></script>
+  <script src="js/app.js?v=3.0.1"></script>
 </body>
 </html>
