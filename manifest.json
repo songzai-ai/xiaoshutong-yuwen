@@ -1,0 +1,18 @@
+{
+  "name": "小书童语文预习·复习工作台（四年级上册）",
+  "short_name": "小书童语文",
+  "description": "基于26秋四年级上册语文教材与字词四步法、教材全解、期末复习体系打造的离线/云端双模学习工作台",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6f4ee",
+  "theme_color": "#1e7f5c",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

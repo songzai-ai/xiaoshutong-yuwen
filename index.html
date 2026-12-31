@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e7f5c" />
+  <meta name="description" content="小学生语文预习、复习与期末冲刺网页工作台（26秋四年级上册），支持离线双击运行、PWA安装与多端云同步。" />
+  <title>小书童语文工作台 · 预习与复习双模系统（四年级上册）</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="css/styles.css?v=3.0.0" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">语</div>
+      <div>
+        <div class="brand-title">小书童语文预习·复习工作台</div>
+        <div class="brand-sub">26秋统编版四年级上册 · 字词四步法 × 教材全解 × 期末扫雷</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn sm" id="btnVoiceSettings" title="AI 高清自然语音设置、离线音频下载与缓存管理">
+        🔊 语音设置
+      </button>
+      <button class="btn sm" id="btnFontSize" title="自定义页面字号（14px ~ 32px，平板/手机/电脑独立记忆）">
+        A 字号
+      </button>
+      <button class="btn sm amber" id="btnQuickMorning" title="早上3-5分钟快速书空昨晚错词与日积月累">
+        ☀ 次日早背
+      </button>
+      <button class="btn sm danger" id="btnConflictPill" style="display:none;" title="点击查看并处理同步冲突">
+        ⚠️ 冲突 (0)
+      </button>
+      <button class="sync-pill" id="syncStatusPill" data-mode="local" title="点击配置多人实时同步与离线备份">
+        <span class="sync-dot"></span>
+        <span id="syncStatusText">本地离线就绪</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="主导航">
+      <button class="nav-item active" data-tab="desk">
+        <span>📅</span><span>今日书桌</span>
+      </button>
+      <button class="nav-item" data-tab="words">
+        <span>✍️</span><span>字词四步法</span>
+      </button>
+      <button class="nav-item" data-tab="dictation">
+        <span>🎧</span><span>语音听写台</span>
+      </button>
+      <button class="nav-item" data-tab="quanjie">
+        <span>📘</span><span>教材全解</span>
+      </button>
+      <button class="nav-item" data-tab="notebook">
+        <span>🗂️</span><span>语文积累本</span>
+        <span class="nav-badge" id="navNotebookBadge">0</span>
+      </button>
+      <button class="nav-item" data-tab="final">
+        <span>🎯</span><span>期末冲刺图</span>
+      </button>
+      <div class="nav-divider"></div>
+      <button class="nav-item" data-tab="sync">
+        <span>☁️</span><span>离线与云同步</span>
+      </button>
+
+      <div class="sidebar-quote">
+        <strong>每晚语文一小时法则</strong>
+        第一项先听写，新课四步法，课后全解捉虫，错词进水池，连对三次再划掉！
+      </div>
+    </aside>
+
+    <main class="main-content" id="mainView">
+      <!-- 动态渲染区 -->
+    </main>
+  </div>
+
+  <!-- 早背全屏弹层 -->
+  <div id="modalRoot"></div>
+  <!-- Toast 通知 -->
+  <div class="toast-container" id="toastRoot"></div>
+
+  <!-- 经典脚本按序加载：兼容直接双击 file:// 离线打开 与 HTTP/HTTPS 云端部署 -->
+  <script src="data/curriculum.js?v=3.0.0"></script>
+  <script src="data/hanzi_strokes.js?v=3.0.0"></script>
+  <script src="data/char_dict.js?v=3.0.0"></script>
+  <script src="js/opqueue.js?v=3.0.0"></script>
+  <script src="js/storage.js?v=3.0.0"></script>
+  <script src="js/sync.js?v=3.0.0"></script>
+  <script src="js/pronunciation-dict.js?v=3.0.0"></script>
+  <script src="js/audio-cache.js?v=3.0.0"></script>
+  <script src="js/audio-player.js?v=3.0.0"></script>
+  <script src="js/speech.js?v=3.0.0"></script>
+  <script src="js/tianzi.js?v=3.0.0"></script>
+  <script src="js/app.js?v=3.0.0"></script>
+</body>
+</html>
