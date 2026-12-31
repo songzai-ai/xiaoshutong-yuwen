@@ -71,7 +71,7 @@
   }
 
   function isV2Provider(cfg) {
-    return cfg && (cfg.provider === 'cloudbase_v2' || cfg.provider === 'mock_v2');
+    return cfg && (cfg.provider === 'supabase_v2' || cfg.provider === 'cloudbase_v2' || cfg.provider === 'mock_v2');
   }
 
   function hasValidAuth(cfg) {
@@ -84,11 +84,32 @@
 
   let _refreshPromise = null;
 
-  async function refreshCloudBaseToken(cfg) {
-    if (!cfg || cfg.provider !== 'cloudbase_v2' || !cfg.refreshToken) return false;
+  async function refreshAuthToken(cfg) {
+    if (!cfg || !cfg.refreshToken) return false;
+    if (cfg.provider !== 'supabase_v2' && cfg.provider !== 'cloudbase_v2') return false;
     if (_refreshPromise) return _refreshPromise;
     _refreshPromise = (async () => {
       try {
+        if (cfg.provider === 'supabase_v2') {
+          const base = String(cfg.supabaseUrl || '').replace(/\/+$/, '');
+          const res = await fetch(`${base}/auth/v1/token?grant_type=refresh_token`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              apikey: cfg.supabaseKey || ''
+            },
+            body: JSON.stringify({ refresh_token: cfg.refreshToken })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.access_token) return false;
+          const expiresIn = Number(data.expires_in || 3600);
+          YW.Storage.saveSyncConfig({
+            accessToken: data.access_token,
+            refreshToken: data.refresh_token || cfg.refreshToken,
+            tokenExpiresAt: Date.now() + Math.max(60, expiresIn - 120) * 1000
+          });
+          return true;
+        }
         const envId = String(cfg.cloudbaseEnvId || '').trim();
         const res = await fetch(`https://${envId}.api.tcloudbasegateway.com/auth/v1/token`, {
           method: 'POST',
@@ -119,17 +140,22 @@
     return _refreshPromise;
   }
 
-  // ---------------- 统一底层 RPC 传输器（同时适配 CloudBase PG RPC 与 本地 Mock 服务） ----------------
+  // ---------------- 统一底层 RPC 传输器（同时适配 Supabase / CloudBase PG RPC 与本地 Mock 服务） ----------------
   async function callRpc(cfg, fnName, params, _retried) {
-    // CloudBase access_token 有效期 2 小时：过期前自动静默使用 refresh_token 续期
-    if (cfg.provider === 'cloudbase_v2' && cfg.refreshToken && cfg.tokenExpiresAt && Date.now() >= cfg.tokenExpiresAt && !_retried) {
-      await refreshCloudBaseToken(cfg);
+    // 访问令牌过期前自动静默使用 refresh_token 续期
+    if ((cfg.provider === 'supabase_v2' || cfg.provider === 'cloudbase_v2') && cfg.refreshToken && cfg.tokenExpiresAt && Date.now() >= cfg.tokenExpiresAt && !_retried) {
+      await refreshAuthToken(cfg);
       cfg = YW.Storage.loadSyncConfig();
     }
 
     const headers = { 'Content-Type': 'application/json' };
     let url = '';
-    if (cfg.provider === 'mock_v2') {
+    if (cfg.provider === 'supabase_v2') {
+      const base = String(cfg.supabaseUrl || '').replace(/\/+$/, '');
+      url = `${base}/rest/v1/rpc/${fnName}`;
+      headers.apikey = cfg.supabaseKey || '';
+      if (cfg.accessToken) headers.Authorization = `Bearer ${cfg.accessToken}`;
+    } else if (cfg.provider === 'mock_v2') {
       const base = String(cfg.mockUrl || 'http://127.0.0.1:8777').replace(/\/+$/, '');
       url = `${base}/api/v2/rpc/${fnName}`;
       if (cfg.accessToken) headers.Authorization = `Bearer ${cfg.accessToken}`;
@@ -151,16 +177,16 @@
     let data = null;
     try { data = text ? JSON.parse(text) : {}; } catch (_) { data = { ok: false, error: text }; }
     if (res.status === 401) {
-      if (cfg.provider === 'cloudbase_v2' && cfg.refreshToken && !_retried) {
-        const refreshed = await refreshCloudBaseToken(cfg);
+      if ((cfg.provider === 'supabase_v2' || cfg.provider === 'cloudbase_v2') && cfg.refreshToken && !_retried) {
+        const refreshed = await refreshAuthToken(cfg);
         if (refreshed) {
           return callRpc(YW.Storage.loadSyncConfig(), fnName, params, true);
         }
       }
-      throw Object.assign(new Error((data && data.error) || '登录态已失效，请重新登录家庭账号'), { httpStatus: 401, code: 'UNAUTHORIZED' });
+      throw Object.assign(new Error((data && (data.error || data.message)) || '登录态已失效，请重新登录家庭账号'), { httpStatus: 401, code: 'UNAUTHORIZED' });
     }
     if (res.status === 403) {
-      throw Object.assign(new Error((data && data.error) || '非家庭成员，无权访问该房间'), { httpStatus: 403, code: 'FORBIDDEN' });
+      throw Object.assign(new Error((data && (data.error || data.message)) || '非家庭成员，无权访问该房间'), { httpStatus: 403, code: 'FORBIDDEN' });
     }
     if (!res.ok) {
       throw Object.assign(new Error((data && (data.error || data.message)) || `请求失败 (${res.status})`), { httpStatus: res.status });
@@ -168,9 +194,57 @@
     return data;
   }
 
-  // ---------------- 账号登录（Mock 本地测试账号 / CloudBase Auth） ----------------
+  // ---------------- 账号登录（Supabase Auth / Mock 本地测试账号 / CloudBase Auth） ----------------
   async function loginAccount(username, password) {
     const cfg = YW.Storage.loadSyncConfig();
+    if (cfg.provider === 'supabase_v2') {
+      const base = String(cfg.supabaseUrl || '').replace(/\/+$/, '');
+      const cleanUser = String(username || '').trim();
+      const email = cleanUser.includes('@') ? cleanUser.toLowerCase() : `${cleanUser.toLowerCase()}@xiaoshutong.app`;
+      const res = await fetch(`${base}/auth/v1/token?grant_type=password`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: cfg.supabaseKey || ''
+        },
+        body: JSON.stringify({ email, password })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.access_token) {
+        throw new Error(data.error_description || data.msg || data.message || '账号或密码错误，请检查后重试');
+      }
+      const uid = (data.user && data.user.id) || cleanUser;
+      const displayName = (data.user && data.user.user_metadata && data.user.user_metadata.username) || cleanUser.replace(/@xiaoshutong\.app$/i, '');
+      const expiresIn = Number(data.expires_in || 3600);
+      let autoRoomId = cfg.roomId || '';
+      // 若本机尚未填写房间号，自动查询该账号已加入的家庭房间（免去家人重复输入房间号与口令）
+      if (!autoRoomId) {
+        try {
+          const mRes = await fetch(`${base}/rest/v1/yw_room_members?select=room_id&limit=1`, {
+            headers: {
+              apikey: cfg.supabaseKey || '',
+              Authorization: `Bearer ${data.access_token}`
+            }
+          });
+          const rows = await mRes.json().catch(() => []);
+          if (Array.isArray(rows) && rows[0] && rows[0].room_id) {
+            autoRoomId = rows[0].room_id;
+          }
+        } catch (_) {}
+      }
+      YW.Storage.saveSyncConfig({
+        accountId: uid,
+        username: displayName,
+        displayName,
+        roomId: autoRoomId,
+        accessToken: data.access_token,
+        refreshToken: data.refresh_token || '',
+        tokenExpiresAt: Date.now() + Math.max(60, expiresIn - 120) * 1000
+      });
+      await startSession();
+      return { uid, username: displayName, roomId: autoRoomId };
+    }
+
     if (cfg.provider === 'mock_v2') {
       const base = String(cfg.mockUrl || 'http://127.0.0.1:8777').replace(/\/+$/, '');
       const res = await fetch(`${base}/api/v2/auth/login`, {
@@ -710,7 +784,7 @@
     stopTransport,
     loginAccount,
     logoutAccount,
-    refreshToken: () => refreshCloudBaseToken(YW.Storage.loadSyncConfig()),
+    refreshToken: () => refreshAuthToken(YW.Storage.loadSyncConfig()),
     createRoom,
     joinRoom,
     pullChanges,

@@ -222,11 +222,155 @@
     return chunks;
   }
 
-  // ---------------- 调用 CloudBase 云函数 generateSpeech（不暴露任何服务端密钥） ----------------
+  // ---------------- Supabase 直连音频存储与索引（免云函数、零跨域限制、严格家庭 RLS） ----------------
+  async function supabaseAudioReq(cfg, relPath, opts = {}, _retried = false) {
+    if (cfg.refreshToken && cfg.tokenExpiresAt && Date.now() >= cfg.tokenExpiresAt && !_retried && YW.Sync && YW.Sync.refreshToken) {
+      await YW.Sync.refreshToken();
+      cfg = YW.Storage.loadSyncConfig();
+    }
+    const base = String(cfg.supabaseUrl || '').replace(/\/+$/, '');
+    const headers = Object.assign({
+      apikey: cfg.supabaseKey || '',
+      Authorization: `Bearer ${cfg.accessToken}`
+    }, opts.headers || {});
+    const res = await fetch(`${base}${relPath}`, {
+      method: opts.method || 'GET',
+      headers,
+      body: opts.body
+    });
+    if (res.status === 401 && !_retried && cfg.refreshToken && YW.Sync && YW.Sync.refreshToken) {
+      const ok = await YW.Sync.refreshToken();
+      if (ok) return supabaseAudioReq(YW.Storage.loadSyncConfig(), relPath, opts, true);
+    }
+    return res;
+  }
+
+  async function signSupabaseObject(cfg, objectPath) {
+    const cleanPath = String(objectPath || '').replace(/^supabase:\/\/tts\//, '').replace(/^pgstore:\/\/tts\//, '').replace(/^\/+/, '');
+    if (!cleanPath) return '';
+    const encodedPath = cleanPath.split('/').map(encodeURIComponent).join('/');
+    const res = await supabaseAudioReq(cfg, `/storage/v1/object/sign/tts/${encodedPath}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ expiresIn: 3600 })
+    });
+    if (!res.ok) return '';
+    const data = await res.json().catch(() => ({}));
+    if (!data || !data.signedURL) return '';
+    const base = String(cfg.supabaseUrl || '').replace(/\/+$/, '');
+    return data.signedURL.startsWith('http') ? data.signedURL : `${base}/storage/v1${data.signedURL}`;
+  }
+
+  function parseContentRangeTotal(res, fallbackLen) {
+    const cr = res.headers && res.headers.get ? res.headers.get('content-range') : '';
+    const m = cr && cr.match(/\/(\d+)$/);
+    return m ? Number(m[1]) : fallbackLen;
+  }
+
+  async function callSupabaseAudioAction(cfg, data) {
+    const act = data && data.action;
+    if (act === 'getSignedUrl') {
+      const signedUrl = await signSupabaseObject(cfg, data.objectPath || data.fileID || '');
+      return { ok: !!signedUrl, signedUrl };
+    }
+
+    if (act === 'listPending') {
+      const [readyRes, pendRes] = await Promise.all([
+        supabaseAudioReq(cfg, '/rest/v1/tts_audio_cache?source=eq.local_voicestudio&status=eq.ready&select=id', {
+          headers: { Prefer: 'count=exact', Range: '0-0' }
+        }),
+        supabaseAudioReq(cfg, `/rest/v1/tts_pending_queue?room_id=eq.${encodeURIComponent(cfg.roomId)}&status=eq.pending&select=id`, {
+          headers: { Prefer: 'count=exact', Range: '0-0' }
+        })
+      ]);
+      const readyArr = readyRes.ok ? await readyRes.json().catch(() => []) : [];
+      const pendArr = pendRes.ok ? await pendRes.json().catch(() => []) : [];
+      return {
+        ok: true,
+        localReadyCount: parseContentRangeTotal(readyRes, Array.isArray(readyArr) ? readyArr.length : 0),
+        pendingCount: parseContentRangeTotal(pendRes, Array.isArray(pendArr) ? pendArr.length : 0)
+      };
+    }
+
+    if (act === 'enqueuePending') {
+      const row = {
+        id: data.cacheKey,
+        room_id: cfg.roomId,
+        text: String(data.text || ''),
+        pinyin: String(data.pinyin || ''),
+        content_type: String(data.contentType || 'sentence'),
+        voice_id: String(data.voiceId || 'teacher_xiaoshutong'),
+        lesson_id: String(data.lessonId || ''),
+        unit_id: String(data.unitId || ''),
+        priority: Number(data.priority || 10),
+        status: 'pending',
+        requested_by: String(cfg.username || cfg.accountId || ''),
+        updated_at: new Date().toISOString()
+      };
+      const r = await supabaseAudioReq(cfg, '/rest/v1/tts_pending_queue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify(row)
+      });
+      return { ok: r.ok, queued: r.ok };
+    }
+
+    if (act === 'lookupLocalAudio') {
+      let row = null;
+      // 1. 精准按 cacheKey 查询
+      if (data.cacheKey) {
+        const r1 = await supabaseAudioReq(cfg, `/rest/v1/tts_audio_cache?id=eq.${encodeURIComponent(data.cacheKey)}&status=eq.ready&limit=1`);
+        if (r1.ok) {
+          const arr = await r1.json().catch(() => []);
+          if (Array.isArray(arr) && arr[0]) row = arr[0];
+        }
+      }
+      // 2. 兜底按 text_hash + pinyin 查询（兼容不同 contentType 复用相同词语/生字音频）
+      if (!row && data.textHash) {
+        const pyQ = data.pinyin ? `&pinyin=eq.${encodeURIComponent(data.pinyin)}` : '';
+        const r2 = await supabaseAudioReq(cfg, `/rest/v1/tts_audio_cache?text_hash=eq.${encodeURIComponent(data.textHash)}${pyQ}&status=eq.ready&order=audio_version.desc&limit=1`);
+        if (r2.ok) {
+          const arr = await r2.json().catch(() => []);
+          if (Array.isArray(arr) && arr[0]) row = arr[0];
+        }
+      }
+      if (row && row.object_path) {
+        const signedUrl = await signSupabaseObject(cfg, row.object_path);
+        if (signedUrl) {
+          return {
+            ok: true,
+            hit: true,
+            signedUrl,
+            fileID: row.file_id || `supabase://tts/${row.object_path}`,
+            objectPath: row.object_path,
+            audioVersion: Number(row.audio_version || 1),
+            modelName: row.model_name || '',
+            sampleRate: Number(row.sample_rate || 24000),
+            durationSec: Number(row.duration_sec || 0),
+            source: 'supabase_cache'
+          };
+        }
+      }
+      let queued = false;
+      if (data.enqueueIfMissing && data.cacheKey && data.text) {
+        const qRes = await callSupabaseAudioAction(cfg, Object.assign({}, data, { action: 'enqueuePending' })).catch(() => ({ queued: false }));
+        queued = !!(qRes && qRes.queued);
+      }
+      return { ok: true, hit: false, queued };
+    }
+
+    if (act === 'getUsage') {
+      return { ok: true, usage: null };
+    }
+
+    return { ok: false, error: 'Unsupported audio action' };
+  }
+
+  // ---------------- 调用云端音频服务（支持 Supabase 直连 & CloudBase 云函数，不暴露任何服务端密钥） ----------------
   async function callGenerateSpeech(data, _retried) {
     const cfg = YW.Storage ? YW.Storage.loadSyncConfig() : {};
-    if (cfg.provider !== 'cloudbase_v2') {
-      throw Object.assign(new Error('当前未启用腾讯云 CloudBase 模式'), { code: 'NOT_CLOUDBASE' });
+    if (cfg.provider !== 'supabase_v2' && cfg.provider !== 'cloudbase_v2') {
+      throw Object.assign(new Error('当前未启用云端音频共享模式'), { code: 'NOT_CLOUDBASE' });
     }
     if (!cfg.accessToken || !cfg.accountId) {
       throw Object.assign(new Error('请先在「离线与云同步」登录家庭账号'), { code: 'UNAUTHORIZED' });
@@ -236,6 +380,9 @@
     }
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       throw Object.assign(new Error('当前处于离线状态'), { code: 'OFFLINE' });
+    }
+    if (cfg.provider === 'supabase_v2') {
+      return callSupabaseAudioAction(cfg, data);
     }
 
     const payload = Object.assign({}, data, {
@@ -380,11 +527,12 @@
       return null;
     }
 
-    // ② 第二级：查询腾讯云 CloudBase 已有音频（绝不触发任何收费云端合成；无音频时自动入待生成队列）
+    // ② 第二级：查询云端已有音频（Supabase / CloudBase，电脑关机也能播；无音频时自动入待生成队列）
     const resp = await callGenerateSpeech({
       action: 'lookupLocalAudio',
       cacheKey: localSpec.cacheKey,
       text: localSpec.text,
+      textHash: localSpec.textHash,
       contentType: localSpec.contentType,
       pinyin: localSpec.pinyin,
       voiceId: localSpec.voiceId,
@@ -404,8 +552,8 @@
 
     // ③ 下载 MP3 字节流（临时链接过期自动续签重试 1 次）
     let audioRes = await fetch(resp.signedUrl);
-    if ((audioRes.status === 401 || audioRes.status === 403 || audioRes.status === 404) && resp.fileID) {
-      const refreshed = await callGenerateSpeech({ action: 'getSignedUrl', fileID: resp.fileID });
+    if ((audioRes.status === 401 || audioRes.status === 403 || audioRes.status === 404) && (resp.objectPath || resp.fileID)) {
+      const refreshed = await callGenerateSpeech({ action: 'getSignedUrl', fileID: resp.fileID, objectPath: resp.objectPath });
       if (refreshed && refreshed.ok && refreshed.signedUrl) {
         audioRes = await fetch(refreshed.signedUrl);
       }

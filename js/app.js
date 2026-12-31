@@ -1967,7 +1967,7 @@
     const conflicts = YW.OpQueue ? YW.OpQueue.listConflicts(cfg.accountId, cfg.roomId) : [];
     const isFileProto = location.protocol === 'file:';
     const hasSW = 'serviceWorker' in navigator && !isFileProto;
-    const isV2 = cfg.provider === 'cloudbase_v2' || cfg.provider === 'mock_v2';
+    const isV2 = cfg.provider === 'supabase_v2' || cfg.provider === 'cloudbase_v2' || cfg.provider === 'mock_v2';
     const loggedIn = !!(cfg.accessToken && cfg.accountId);
     const legacyLocal = YW.Storage.getLegacyLocalBackupIfAny();
 
@@ -2013,7 +2013,8 @@
             <div>
               <label class="muted" style="display:block;margin-bottom:4px;">同步后端</label>
               <select class="select" id="syncProviderSelect" data-action="sync-provider-change">
-                <option value="cloudbase_v2" ${cfg.provider === 'cloudbase_v2' ? 'selected' : ''}>腾讯云开发 CloudBase v2（逐项细粒度增量同步 · 推荐）</option>
+                <option value="supabase_v2" ${cfg.provider === 'supabase_v2' ? 'selected' : ''}>Supabase 免费实时同步（推荐 · 手机直开不下载）</option>
+                <option value="cloudbase_v2" ${cfg.provider === 'cloudbase_v2' ? 'selected' : ''}>腾讯云开发 CloudBase v2（需自配域名或原生环境）</option>
                 <option value="mock_v2" ${cfg.provider === 'mock_v2' ? 'selected' : ''}>本地测试模拟服务端（test-room 并发/离线验收专用）</option>
                 <option value="none" ${cfg.provider === 'none' ? 'selected' : ''}>仅本机离线使用（不连接云端）</option>
                 <option value="gist" ${cfg.provider === 'gist' ? 'selected' : ''}>GitHub Gist（第三方手动整包备份 · 非逐项协同）</option>
@@ -2039,6 +2040,23 @@
               </div>
               <div class="muted" style="font-size:12px;margin-top:4px;">内置测试账号：<code>mom</code> / <code>kid</code> / <code>dad</code>（成员）与 <code>outsider</code>（非成员），密码均为 <code>123456</code>；预置测试房间：<code>test-room</code>（口令 <code>2026</code>）。</div>
             </div>
+          ` : cfg.provider === 'supabase_v2' ? `
+            <details style="margin-bottom:8px;">
+              <summary style="cursor:pointer;font-size:13px;color:var(--jade-dark);font-weight:600;">⚙️ Supabase 免费云端参数（已预设家庭同步环境 · 零费用）</summary>
+              <div class="grid-2" style="margin-top:8px;">
+                <div>
+                  <label class="muted" style="display:block;margin-bottom:4px;">Supabase URL</label>
+                  <input class="input" id="sbUrlInput" value="${esc(cfg.supabaseUrl || '')}" />
+                </div>
+                <div>
+                  <label class="muted" style="display:block;margin-bottom:4px;">Publishable Key（公开公钥，配合严格 RLS）</label>
+                  <input class="input" id="sbPubKeyInput" type="password" value="${esc(cfg.supabaseKey || '')}" />
+                </div>
+              </div>
+              <div style="margin-top:8px;">
+                <button class="btn sm primary" data-action="sync-save-endpoint">保存环境参数</button>
+              </div>
+            </details>
           ` : cfg.provider === 'cloudbase_v2' ? `
             <details style="margin-bottom:8px;">
               <summary style="cursor:pointer;font-size:13px;color:var(--jade-dark);font-weight:600;">⚙️ CloudBase 环境参数（已预设上海环境 ${esc(cfg.cloudbaseEnvId)}）</summary>
@@ -2074,8 +2092,8 @@
                 <button class="btn sm danger" data-action="sync-logout">退出账号（切换将隔离本地数据）</button>
               ` : `
                 <div style="display:flex;flex-direction:column;gap:8px;">
-                  <input class="input" id="loginUserInput" placeholder="家庭成员账号（测试如 mom / kid）" value="${esc(cfg.username || '')}" />
-                  <input class="input" id="loginPassInput" type="password" placeholder="密码（测试为 123456）" />
+                  <input class="input" id="loginUserInput" placeholder="家庭成员账号（如 mom / dad / kid）" value="${esc(cfg.username || '')}" />
+                  <input class="input" id="loginPassInput" type="password" placeholder="家庭账号密码" />
                   <button class="btn primary" data-action="sync-login">🔐 登录家庭账号</button>
                 </div>
               `}
@@ -2362,7 +2380,7 @@
     const pronMap = YW.AudioPlayerService ? YW.AudioPlayerService.getPronunciations() : {};
     const pronEntries = Object.entries(pronMap);
     const cfg = YW.Storage.loadSyncConfig();
-    const isCloudReady = cfg.provider === 'cloudbase_v2' && cfg.accessToken && cfg.roomId;
+    const isCloudReady = (cfg.provider === 'supabase_v2' || cfg.provider === 'cloudbase_v2') && cfg.accessToken && cfg.roomId;
     const dlPct = dl.total > 0 ? Math.round((dl.done / dl.total) * 100) : 0;
     const volPct = Math.round(Number(s.volume !== undefined ? s.volume : 1.0) * 100);
 
@@ -3286,6 +3304,8 @@
       } else if (act === 'sync-save-endpoint') {
         const patch = {};
         if ($('#mockUrlInput')) patch.mockUrl = $('#mockUrlInput').value.trim();
+        if ($('#sbUrlInput')) patch.supabaseUrl = $('#sbUrlInput').value.trim();
+        if ($('#sbPubKeyInput')) patch.supabaseKey = $('#sbPubKeyInput').value.trim();
         if ($('#cbEnvInput')) patch.cloudbaseEnvId = $('#cbEnvInput').value.trim();
         if ($('#cbPubKeyInput')) patch.cloudbasePublishKey = $('#cbPubKeyInput').value.trim();
         if ($('#ghTokenInput')) patch.githubToken = $('#ghTokenInput').value.trim();

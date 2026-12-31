@@ -1,25 +1,25 @@
 /* ==========================================================================
  * PWA Service Worker — 离线优先缓存（断网也能秒开全部课程与工具）
  * ========================================================================== */
-const CACHE_NAME = 'yw-workbench-v3.0.1';
+const CACHE_NAME = 'yw-workbench-v3.1.0';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './icon.svg',
-  './css/styles.css?v=3.0.1',
-  './data/curriculum.js?v=3.0.1',
-  './data/hanzi_strokes.js?v=3.0.1',
-  './data/char_dict.js?v=3.0.1',
-  './js/opqueue.js?v=3.0.1',
-  './js/storage.js?v=3.0.1',
-  './js/sync.js?v=3.0.1',
-  './js/pronunciation-dict.js?v=3.0.1',
-  './js/audio-cache.js?v=3.0.1',
-  './js/audio-player.js?v=3.0.1',
-  './js/speech.js?v=3.0.1',
-  './js/tianzi.js?v=3.0.1',
-  './js/app.js?v=3.0.1'
+  './css/styles.css?v=3.1.0',
+  './data/curriculum.js?v=3.1.0',
+  './data/hanzi_strokes.js?v=3.1.0',
+  './data/char_dict.js?v=3.1.0',
+  './js/opqueue.js?v=3.1.0',
+  './js/storage.js?v=3.1.0',
+  './js/sync.js?v=3.1.0',
+  './js/pronunciation-dict.js?v=3.1.0',
+  './js/audio-cache.js?v=3.1.0',
+  './js/audio-player.js?v=3.1.0',
+  './js/speech.js?v=3.1.0',
+  './js/tianzi.js?v=3.1.0',
+  './js/app.js?v=3.1.0'
 ];
 
 self.addEventListener('install', (event) => {

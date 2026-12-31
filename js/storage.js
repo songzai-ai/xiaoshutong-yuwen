@@ -18,6 +18,8 @@
 
   const DEFAULT_CLOUDBASE_ENV = 'classic-mule-d1gqcnrdaddbc05e9';
   const DEFAULT_CLOUDBASE_PUBKEY = 'eyJhbGciOiJSUzI1NiIsImtpZCI6ImNhOGIxNzQ2LThiMzMtNDIxMS1iNjcyLWYwM2VlN2U3ODVhZCJ9.eyJpc3MiOiJodHRwczovL2NsYXNzaWMtbXVsZS1kMWdxY25yZGFkZGJjMDVlOS5hcC1zaGFuZ2hhaS50Y2ItYXBpLnRlbmNlbnRjbG91ZGFwaS5jb20iLCJzdWIiOiJhbm9uIiwiYXVkIjoiY2xhc3NpYy1tdWxlLWQxZ3FjbnJkYWRkYmMwNWU5IiwiZXhwIjo0MTAyMjMxMDE5LCJpYXQiOjE3OTg1NDc4MTksIm5vbmNlIjoiRU8wNjVXbEVSQW1NRkJnOXdYRFJBdyIsImF0X2hhc2giOiJFTzA2NVdsRVJBbU1GQmc5d1hEUkF3IiwibmFtZSI6IkFub255bW91cyIsInNjb3BlIjoiYW5vbnltb3VzIiwicHJvamVjdF9pZCI6ImNsYXNzaWMtbXVsZS1kMWdxY25yZGFkZGJjMDVlOSIsIm1ldGEiOnsicGxhdGZvcm0iOiJQdWJsaXNoYWJsZUtleSJ9LCJyb2xlIjoiYW5vbiIsImlzX2Fub255bW91cyI6dHJ1ZSwiYXBwX21ldGFkYXRhIjp7InByb3ZpZGVyIjoiYW5vbnltb3VzIiwicHJvdmlkZXJzIjpbImFub255bW91cyJdfSwidXNlcl9tZXRhZGF0YSI6eyJuYW1lIjoiQW5vbnltb3VzIn0sInVzZXJfdHlwZSI6IiIsImNsaWVudF90eXBlIjoiY2xpZW50X3VzZXIiLCJpc19zeXN0ZW1fYWRtaW4iOmZhbHNlfQ.HNoWyaqPoBzawNp0g2Z5jn-wC1Io5SZIjiRVW3Qge4Hxn9Ms9sWbiRgSDjYJq6FifGsuvyu-61B7UzrXoSq7Uk0HoUuQD9p1M1by9e3V2o9H86NHYOsD5SfFy37s7RQjJJ6ppOsm7ggtcYVcs3RPzjahRRu6w9534hTP6Aio0B09vvrSQWfnEIfM6V-rqzJsjweWoBNuKGh3NX4AhuO2njI0DHHkghIYxwNLWIpYD1CvQOM3ZBx_Vzyz2s4OUuI5dKpqXd3Dm21FtuYWJlLh0teU9FzauXTrMzvOkzHatnSu8KgbgvNEKwJPC96U8MFCfbPvbWgaIWBVBcTr7bOW4ZtHZNZOm7ZlQH3sPAUC8_8psldH0Q4BNShNJf9pQ5PlpuO7Ve31O2ETU2KFNd3buAWmZUe8uJR5RnNrd_USTQimnqX-6-He2mooAYBMROc3qVJkxyiXddIcG25t87X1oOIvDQfeFWWkh1S4xd1iDgG6raptIBODtDaTms51tnQP_YQKhnbbwNigq4OANoGCAL9yuu5TS7KwtOK8ib7d5FiC8CW40wI0nKhfApRyv6z4fUq3GCBEXGK6nTu1Dt2gVHzSPSxtPkz7bDYwpz7uHTHzXZ9S38PhqhLUuYgptr5JI5dMBVizP8vRoDA-oVg-kmVzImxtyF7326sY12uKj90';
+  const DEFAULT_SUPABASE_URL = 'https://plfkwmgdtsmcuwqscnhe.supabase.co';
+  const DEFAULT_SUPABASE_PUBKEY = 'sb_publishable_bwgziRiHjWnH95RQMTR0Kg_red9kndE';
 
   function todayStr() {
     const d = new Date();
@@ -52,8 +54,8 @@
   // ---------------- 同步配置（含登录会话与房间） ----------------
   function loadSyncConfig() {
     const def = {
-      provider: 'cloudbase_v2', // 'cloudbase_v2' | 'mock_v2' | 'none' | 'supabase' | 'gist' | 'worker'
-      transport: 'poll', // 'poll' (共享型3秒版本轮询) | 'realtime' (独享型/模拟Realtime)
+      provider: 'supabase_v2', // 'supabase_v2' | 'cloudbase_v2' | 'mock_v2' | 'none' | 'gist'
+      transport: 'poll', // 'poll' (3秒轻量版本轮询) | 'realtime' (独享型/模拟Realtime)
       roomId: '',
       inviteCode: '',
       // 家庭账号登录态（按账号隔离，不含管理员密钥）
@@ -63,22 +65,40 @@
       accessToken: '',
       refreshToken: '',
       tokenExpiresAt: 0,
-      // CloudBase 国内站配置
+      // Supabase 免费多端同步配置（公开 Publishable Key，配合严格 RLS）
+      supabaseUrl: DEFAULT_SUPABASE_URL,
+      supabaseKey: DEFAULT_SUPABASE_PUBKEY,
+      // CloudBase 国内站配置（保留兼容）
       cloudbaseEnvId: DEFAULT_CLOUDBASE_ENV,
       cloudbasePublishKey: DEFAULT_CLOUDBASE_PUBKEY,
       // 本地模拟测试服务端地址
       mockUrl: 'http://127.0.0.1:8777',
       // 第三方/手动备份兼容项（非逐项实时协同）
-      supabaseUrl: '',
-      supabaseKey: '',
       githubToken: '',
       gistId: '',
       workerUrl: '',
-      workerToken: ''
+      workerToken: '',
+      migratedToSupabaseV31: false
     };
     try {
       const raw = global.localStorage.getItem(LS_SYNC_CFG);
-      if (raw) return Object.assign(def, JSON.parse(raw));
+      if (raw) {
+        const parsed = Object.assign(def, JSON.parse(raw));
+        if (!parsed.supabaseUrl) parsed.supabaseUrl = DEFAULT_SUPABASE_URL;
+        if (!parsed.supabaseKey) parsed.supabaseKey = DEFAULT_SUPABASE_PUBKEY;
+        // 首次升级 v3.1：若此前处于旧版 CloudBase 默认配置（在 GitHub Pages 下会被免费版跨域拦截），自动平滑迁移到 Supabase
+        const isGithubPages = typeof location !== 'undefined' && /\.github\.io$/i.test(location.hostname || '');
+        if (!parsed.migratedToSupabaseV31 && parsed.provider === 'cloudbase_v2' && (isGithubPages || !parsed.accessToken)) {
+          parsed.provider = 'supabase_v2';
+          parsed.accountId = '';
+          parsed.accessToken = '';
+          parsed.refreshToken = '';
+          parsed.tokenExpiresAt = 0;
+          parsed.migratedToSupabaseV31 = true;
+          try { global.localStorage.setItem(LS_SYNC_CFG, JSON.stringify(parsed)); } catch (_) {}
+        }
+        return parsed;
+      }
     } catch (_) {}
     return def;
   }
@@ -522,9 +542,9 @@
 
     persistLocalSnapshot();
 
-    // 2. 若启用了细粒度同步（cloudbase_v2 / mock_v2），将该单项操作持久化入队
+    // 2. 若启用了细粒度同步（supabase_v2 / cloudbase_v2 / mock_v2），将该单项操作持久化入队
     let queuedOp = null;
-    if ((cfg.provider === 'cloudbase_v2' || cfg.provider === 'mock_v2') && YW.OpQueue && !opts.localOnly) {
+    if ((cfg.provider === 'supabase_v2' || cfg.provider === 'cloudbase_v2' || cfg.provider === 'mock_v2') && YW.OpQueue && !opts.localOnly) {
       queuedOp = YW.OpQueue.enqueue(cfg.accountId, cfg.roomId, {
         opId: opts.opId,
         itemKey,
